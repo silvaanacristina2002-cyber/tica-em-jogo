@@ -1,23 +1,64 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { ScaledSlide } from "@/components/deck/ScaledSlide";
+import { getSlides } from "@/components/deck/slides";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  validateSearch: (s: Record<string, unknown>): { slide?: number } => ({ slide: Number(s["slide"] ?? 1) || 1 }),
+  head: () => ({
+    meta: [
+      { title: "Ética no dia a dia — apresentação interativa" },
+      { name: "description", content: "Slides e dinâmicas gamificadas sobre ética no trabalho." },
+    ],
+    links: [
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500;0,700;1,500&family=Inter:wght@400;600;700&display=swap" },
+    ],
+  }),
+  component: Deck,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function Deck() {
+  const { slide = 1 } = Route.useSearch();
+  const navigate = useNavigate({ from: "/" });
+  const [points, setPoints] = useState(0);
+  const slides = getSlides(points);
+  const cur = () => slides[idx]!;
+  const total = slides.length;
+  const idx = Math.min(Math.max(slide, 1), total) - 1;
+  const go = (n: number) => navigate({ search: { slide: Math.min(Math.max(n, 0), total - 1) + 1 }, replace: true });
+  const touch = useRef<number | null>(null);
+
+  useEffect(() => {
+    document.title = `${idx + 1}/${total} — ${cur().title}`;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (["ArrowRight", "PageDown"].includes(e.key)) go(idx + 1);
+      if (["ArrowLeft", "PageUp"].includes(e.key)) go(idx - 1);
+      if (e.key === "F5" || e.key === "f") { e.preventDefault(); void document.documentElement.requestFullscreen?.(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="flex h-screen flex-col bg-[oklch(0.14_0.03_265)] text-white"
+      onTouchStart={e => (touch.current = e.touches[0]!.clientX)}
+      onTouchEnd={e => { if (touch.current === null) return; const dx = e.changedTouches[0]!.clientX - touch.current; if (Math.abs(dx) > 50) go(dx < 0 ? idx + 1 : idx - 1); touch.current = null; }}>
+      <header className="flex items-center justify-between gap-4 px-6 py-3 text-sm">
+        <span className="font-semibold">Ética no dia a dia</span>
+        <div className="flex items-center gap-3">
+          <span className="rounded-full bg-amber-400 px-4 py-1 font-bold text-slate-900" aria-label="Pontos da turma">🏆 {points} pts</span>
+          <button onClick={() => void document.documentElement.requestFullscreen?.()} className="rounded-full bg-white/10 px-4 py-1 hover:bg-white/20">Apresentar</button>
+        </div>
+      </header>
+      <main className="min-h-0 grow px-4"><ScaledSlide>{cur().render({ addPoints: n => setPoints(p => p + n) })}</ScaledSlide></main>
+      <footer className="flex items-center justify-center gap-4 py-3 text-sm">
+        <button onClick={() => go(idx - 1)} disabled={idx === 0} className="rounded-full bg-white/10 px-4 py-1 disabled:opacity-30">← Anterior</button>
+        <span className="tabular-nums">{idx + 1} / {total}</span>
+        <button onClick={() => go(idx + 1)} disabled={idx === total - 1} className="rounded-full bg-white/10 px-4 py-1 disabled:opacity-30">Próximo →</button>
+      </footer>
     </div>
   );
 }
