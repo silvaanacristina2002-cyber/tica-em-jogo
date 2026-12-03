@@ -182,3 +182,28 @@
 .slide-caption { font-size: var(--slide-caption); line-height: 1.25; }
 .slide-kicker { font-size: var(--slide-kicker); line-height: 1.1; letter-spacing: 0.14em; text-transform: uppercase; color: var(--slide-accent); font-weight: 600; }
 .slide-chrome { font-size: var(--slide-chrome); line-height: 1.15; white-space: nowrap; }
+
+/* Print / PDF: one slide per page, no browser margins. */
+@page { size: 1920px 1080px; margin: 0; }
+.print-deck { background: #fff; }
+.print-page {
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  break-after: page;
+  page-break-after: always;
+}
+.print-page:last-child { break-after: auto; page-break-after: auto; }
+@media print {
+  .no-print { display: none !important; }
+}
+/* On screen the pages are shown reduced so you can see each whole slide; printing keeps full size. */
+@media screen {
+  .print-deck { overflow-x: hidden; padding-top: 64px; }
+  .print-page {
+    transform: scale(0.45);
+    transform-origin: top left;
+    margin-bottom: -578px;
+    outline: 1px solid oklch(0.5 0.02 265 / 35%);
+  }
+}
